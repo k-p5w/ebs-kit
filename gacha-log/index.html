@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ガチャ帳</title>
+  <meta name="claude:search" content="ゲーム内ガチャの記録帳。カレンダーに日ごとの課金額と得たものの満足度を登録し、ゲーム別に公表確率と実際の当たり数を比べる。ガチャ収支、課金記録のツール。">
+  <style>
+    :root {
+      --bg: #eef1f8;
+      --card: #fff;
+      --ink: #1d2140;
+      --sub: #646a8a;
+      --line: #d5d9ea;
+      --acc: #5b3fd6;
+      --on: #fff;
+      --plus: #0a7d5a;
+      --minus: #c2335a;
+      color-scheme: light;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px)
+    }
+
+    @media (prefers-color-scheme:dark) {
+      :root:not([data-theme=light]) {
+        --bg: #14162a;
+        --card: #1f2240;
+        --ink: #eceefa;
+        --sub: #a3a8c8;
+        --line: #383c62;
+        --acc: #a693ff;
+        --on: #14162a;
+        --plus: #55d6a8;
+        --minus: #ff8aaa;
+        color-scheme: dark
+      }
+    }
+
+    :root[data-theme=dark] {
+      --bg: #14162a;
+      --card: #1f2240;
+      --ink: #eceefa;
+      --sub: #a3a8c8;
+      --line: #383c62;
+      --acc: #a693ff;
+      --on: #14162a;
+      --plus: #55d6a8;
+      --minus: #ff8aaa;
+      color-scheme: dark
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, sans-serif
+    }
+
+    main {
+      max-width: 520px;
+      margin: auto;
+      padding: 12px
+    }
+
+    h1 {
+      font-size: 1.3rem;
+      margin: 4px 0
+    }
+
+    h2 {
+      font-size: 1rem;
+      margin: 20px 0 8px
+    }
+
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      border: 1px solid var(--line);
+      background: var(--card);
+      border-radius: 8px;
+      padding: 8px
+    }
+
+    input {
+      width: 100%;
+      min-width: 0
+    }
+
+    input[type=checkbox] {
+      width: 20px;
+      height: 20px
+    }
+
+    button.main {
+      background: var(--acc);
+      color: var(--on);
+      border: 0;
+      width: 100%;
+      font-weight: 700;
+      margin-top: 8px
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between
+    }
+
+    #cal {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+      text-align: center
+    }
+
+    #cal button {
+      padding: 2px 0;
+      height: 58px;
+      font-size: .65rem;
+      line-height: 1.35;
+      overflow: hidden
+    }
+
+    #cal button b {
+      display: block;
+      font-size: .85rem
+    }
+
+    #cal .sel {
+      border: 2px solid var(--acc)
+    }
+
+    .box {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px
+    }
+
+    .plus {
+      color: var(--plus)
+    }
+
+    .minus {
+      color: var(--minus)
+    }
+
+    .sub {
+      color: var(--sub);
+      font-size: .85rem
+    }
+
+    label {
+      display: block;
+      font-size: .85rem;
+      color: var(--sub);
+      margin-top: 8px
+    }
+
+    .item {
+      display: grid;
+      grid-template-columns: 1fr 92px auto;
+      gap: 6px;
+      margin-top: 6px
+    }
+
+    .item label {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 2px
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>ガチャ帳</h1>
+    <p id="status" class="sub">読み込み中…</p>
+    <div class="row"><button id="prev" aria-label="前の月">‹</button><b id="month"></b><button id="next"
+        aria-label="次の月">›</button></div>
+    <p id="total"></p>
+    <div id="cal"></div>
+    <h2 id="dayTitle"></h2>
+    <div id="list"></div>
+    <div class="box">
+      <b id="formTitle">記録を追加</b>
+      <label>ゲーム名<input id="game" list="games"></label><datalist id="games"></datalist>
+      <div class="row">
+        <label>使った金額（円）<input id="yen" type="number" inputmode="numeric" min="0"></label>
+        <label>引いた回数<input id="pulls" type="number" inputmode="numeric" min="0"></label>
+      </div>
+      <label>当たりの公表確率（%）<input id="rate" type="number" inputmode="decimal" min="0" max="100" step="any"></label>
+      <label>得たもの（名前・満足度の円・当たりならチェック）</label>
+      <div id="items"></div>
+      <button id="addItem">＋ 得たものを追加</button>
+      <button id="save" class="main" disabled>記録を保存</button>
+      <button id="cancel" hidden>編集をやめる</button>
+      <p id="msg" class="minus" role="status"></p>
+    </div>
+    <h2>ゲーム別（全期間）</h2>
+    <div id="stats"></div>
+    <h2>バックアップ</h2>
+    <div class="row"><button id="exp">書き出す</button><button id="imp">読み込む</button></div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <p id="bmsg" class="sub" role="status"></p>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const pad = n => String(n).padStart(2, '0');
+    const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    const yen = n => n.toLocaleString('ja-JP') + '円';
+    const signed = n => (n > 0 ? '+' : '') + n.toLocaleString('ja-JP');
+    const value = r => r.items.reduce((s, i) => s + i.value, 0);
+    let recs = [], sel = key(new Date()), view = new Date(), editing = null, store = null;
+    view.setDate(1);
+
+    function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e }
+    function diffEl(n) { return el('span', signed(n), n < 0 ? 'minus' : 'plus') }
+
+    function render() {
+      const y = view.getFullYear(), m = view.getMonth(), prefix = key(view).slice(0, 7);
+      $('month').textContent = y + '年' + (m + 1) + '月';
+      const mr = recs.filter(r => r.date.startsWith(prefix));
+      const spent = mr.reduce((s, r) => s + r.yen, 0), got = mr.reduce((s, r) => s + value(r), 0);
+      $('total').replaceChildren('課金 ' + yen(spent) + '　満足度 ' + yen(got) + '　差額 ', diffEl(got - spent));
+      const cal = $('cal'); cal.replaceChildren(...[...'日月火水木金土'].map(d => el('span', d, 'sub')));
+      for (let i = 0; i < view.getDay(); i++)cal.append(el('span'));
+      const days = new Date(y, m + 1, 0).getDate();
+      for (let d = 1; d <= days; d++) {
+        const k = prefix + '-' + pad(d), rs = recs.filter(r => r.date === k), b = el('button', null, k === sel ? 'sel' : '');
+        b.append(el('b', d));
+        if (rs.length) {
+          const s = rs.reduce((a, r) => a + r.yen, 0);
+          b.append(el('div', s.toLocaleString()), diffEl(rs.reduce((a, r) => a + value(r), 0) - s));
+        }
+        b.onclick = () => { sel = k; reset(); render() };
+        cal.append(b);
+      }
+      $('dayTitle').textContent = sel.replaceAll('-', '/') + ' の記録';
+      const day = recs.filter(r => r.date === sel);
+      $('list').replaceChildren(...day.map(card));
+      if (!day.length) $('list').append(el('p', 'まだ記録がありません。下から追加できます。', 'sub'));
+      $('games').replaceChildren(...[...new Set(recs.map(r => r.game))].map(g => { const o = el('option'); o.value = g; return o }));
+      stats();
+    }
+
+    function card(r) {
+      const c = el('div', null, 'box'), head = el('div', null, 'row');
+      head.append(el('b', r.game), diffEl(value(r) - r.yen));
+      const per = r.pulls ? '（1回 ' + yen(Math.round(r.yen / r.pulls)) + '）' : '';
+      c.append(head, el('div', yen(r.yen) + ' / ' + r.pulls + '回' + per + ' 確率' + r.rate + '%', 'sub'));
+      r.items.forEach(i => c.append(el('div', (i.hit ? '★ ' : '・') + i.name + '　' + yen(i.value))));
+      const edit = el('button', '編集'), del = el('button', '削除');
+      edit.onclick = () => {
+        reset(); editing = r.id;
+        ['game', 'yen', 'pulls', 'rate'].forEach(f => $(f).value = r[f]);
+        $('items').replaceChildren(); r.items.forEach(addItem);
+        $('formTitle').textContent = '記録を編集'; $('cancel').hidden = false;
+        $('formTitle').scrollIntoView();
+      };
+      del.onclick = async () => {
+        if (del.textContent === '削除') { del.textContent = 'もう一度押すと削除'; return }
+        try { await store.remove(r.id); if (editing === r.id) reset() } catch (e) { $('msg').textContent = '削除できませんでした。もう一度お試しください。' }
+      };
+      const row = el('div', null, 'row'); row.append(edit, del); c.append(row);
+      return c;
+    }
+
+    /* 回ごとに確率が違っても正しく出せるよう、当たり数の分布を1回ずつ積み上げる */
+    function chanceAtLeast(rs, k) {
+      if (k <= 0) return 1;
+      const dp = new Array(k).fill(0); dp[0] = 1;
+      for (const r of rs) {
+        const p = r.rate / 100;
+        for (let n = 0; n < r.pulls; n++)for (let j = k - 1; j >= 0; j--)dp[j] = dp[j] * (1 - p) + (j ? dp[j - 1] * p : 0)
+      }
+      return Math.max(0, 1 - dp.reduce((a, b) => a + b, 0));
+    }
+
+    function stats() {
+      const boxes = [...new Set(recs.map(r => r.game))].map(g => {
+        const rs = recs.filter(r => r.game === g), c = el('div', null, 'box');
+        const spent = rs.reduce((s, r) => s + r.yen, 0), got = rs.reduce((s, r) => s + value(r), 0);
+        const head = el('div', null, 'row'); head.append(el('b', g), diffEl(got - spent));
+        c.append(head, el('div', '課金 ' + yen(spent) + ' / 満足度 ' + yen(got), 'sub'));
+        const pr = rs.filter(r => r.pulls && r.rate > 0);
+        if (pr.length) {
+          const n = pr.reduce((s, r) => s + r.pulls, 0), exp = pr.reduce((s, r) => s + r.pulls * r.rate / 100, 0);
+          const hit = pr.reduce((s, r) => s + r.items.filter(i => i.hit).length, 0);
+          c.append(el('div', n + '回で当たり' + hit + '個（期待値' + exp.toFixed(1) + '個）'),
+            el('div', '公表 ' + (exp / n * 100).toFixed(2) + '% / 実績 ' + (hit / n * 100).toFixed(2) + '%'));
+          if (hit && n <= 20000) c.append(el('div', hit + '個以上出る確率は ' + (chanceAtLeast(pr, hit) * 100).toFixed(1) + '%（低いほど幸運）', 'sub'));
+        }
+        return c;
+      });
+      $('stats').replaceChildren(...boxes);
+    }
+
+    function addItem(i = { name: '', value: '', hit: false }) {
+      const row = el('div', null, 'item'), n = el('input'), v = el('input'), h = el('input'), l = el('label');
+      n.placeholder = '名前'; n.value = i.name; v.type = 'number'; v.inputMode = 'numeric'; v.placeholder = '円'; v.value = i.value;
+      h.type = 'checkbox'; h.checked = i.hit; l.append(h, '当');
+      row.append(n, v, l); $('items').append(row);
+    }
+    function reset() {
+      editing = null;['game', 'yen', 'pulls', 'rate'].forEach(f => $(f).value = '');
+      $('items').replaceChildren(); addItem();
+      $('formTitle').textContent = '記録を追加'; $('cancel').hidden = true; $('msg').textContent = '';
+    }
+    $('game').onchange = () => { const last = recs.findLast(r => r.game === $('game').value.trim()); if (last && !$('rate').value) $('rate').value = last.rate };
+    $('addItem').onclick = () => addItem();
+    $('cancel').onclick = reset;
+    $('prev').onclick = () => { view.setMonth(view.getMonth() - 1); render() };
+    $('next').onclick = () => { view.setMonth(view.getMonth() + 1); render() };
+    $('save').onclick = async () => {
+      const game = $('game').value.trim(), money = Number($('yen').value), pulls = Math.floor(Number($('pulls').value)), rate = Number($('rate').value);
+      if (!game || $('yen').value === '') { $('msg').textContent = 'ゲーム名と金額を入れてください。'; return }
+      if (money < 0 || pulls < 0 || pulls > 10000 || rate < 0 || rate > 100) { $('msg').textContent = '回数は10000まで、確率は0〜100で入れてください。'; return }
+      const items = [...$('items').children].map(row => { const [n, v, h] = row.querySelectorAll('input'); return { name: n.value.trim(), value: Number(v.value), hit: h.checked } })
+        .filter(i => i.name || i.value || i.hit);
+      const id = editing || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      $('save').disabled = true;
+      try { await store.put(id, { date: sel, game, yen: money, pulls, rate, items }); reset() }
+      catch (e) { $('msg').textContent = '保存できませんでした。通信を確認してもう一度お試しください。' }
+      $('save').disabled = false;
+    };
+
+    function ready(text) { $('status').textContent = text; $('save').disabled = false }
+    function setRecs(list) { recs = list.sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id)); render() }
+    const KEY = 'gacha-log-records';
+    const valid = r => r && typeof r.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && typeof r.game === 'string'
+      && [r.yen, r.pulls, r.rate].every(Number.isFinite) && r.pulls >= 0 && r.pulls <= 10000 && r.rate >= 0 && r.rate <= 100
+      && Array.isArray(r.items) && r.items.every(i => i && typeof i.name === 'string' && Number.isFinite(i.value));
+    function start() {
+      let data;
+      try { data = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(data)) throw 0 }
+      catch (e) { $('status').textContent = '保存データを読み込めないため、上書きを防ぐために保存を止めています。'; $('exp').disabled = $('imp').disabled = true; return }
+      const write = next => { localStorage.setItem(KEY, JSON.stringify(next)); data = next; setRecs([...data]) };
+      store = { put: async (id, r) => write([...data.filter(x => x.id !== id), { id, ...r }]), remove: async id => write(data.filter(x => x.id !== id)) };
+      $('exp').onclick = async () => {
+        const f = new File([JSON.stringify(data)], 'gacha-backup-' + key(new Date()) + '.json', { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }) } catch (e) { } return }
+        const a = el('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      };
+      $('imp').onclick = () => $('file').click();
+      $('file').onchange = async () => {
+        const f = $('file').files[0]; if (!f) return;
+        try {
+          const list = JSON.parse(await f.text());
+          if (!Array.isArray(list) || !list.every(valid)) throw 0;
+          const ids = new Set(list.map(r => r.id));
+          write([...data.filter(r => !ids.has(r.id)), ...list]);
+          $('bmsg').textContent = list.length + '件を読み込みました。';
+        } catch (e) { $('bmsg').textContent = '読み込めませんでした。このツールで書き出したファイルを選んでください。' }
+        $('file').value = '';
+      };
+      setRecs([...data]); ready('この端末のブラウザに保存します。ときどき書き出してください。');
+    }
+    reset(); render(); start();
+  </script>
+</body>
+
+</html>
